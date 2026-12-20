@@ -2,7 +2,7 @@
 
 Based on the Pico-CEC enclosure (gkoh/pico-cec, LaserBearIndustries/CEC_Enabler).
 The upper part is set back along the whole -X side to clear a long DE10-Nano power
-plug; the adapter board edge lies exposed on a low shelf there. PCB corner cut 5 x 8.5.
+plug; a sloped eave and a low rim cover the adapter board edge there. PCB corner cut 5 x 8.5.
 Units mm. Assembled coordinates: HDMI runs along Y, Z is up.
 Run: .venv/bin/python turn_case.py
 
@@ -21,6 +21,7 @@ HX, HY = 15.7, 21.0          # outer half width / length
 UP = .4                      # XIAO height trim: room for the wire joints below it
 BOT, SPLIT, TOP = -2.7, 4.5, 10.8+UP
 FLOOR, ROOF = -1.5, 9.6+UP
+FY, FI = -22.4, -20.9         # front face (HDMI socket side): outer, inner
 IX, IY = 14.2, 19.5          # inner half width / length
 R_OUT, R_IN = 3.3, 1.5       # vertical corner radii
 CH_BOT, CH_TOP = 0.8, 1.2    # edge chamfers
@@ -33,6 +34,8 @@ PX, PY = -14+CUT_X, 19.25-CUT_Y          # remaining board edges at the cut
 NX, NY = PX-.4-1.2, PY+.4+1.4            # outer faces of the notch
 PINS = ((11, 13), (11, -4), (-11, -4))
 R_N = 2.0                                # outer radius at the notch corners
+RIM_X = -15.1                            # low rim beside the board edge
+CLR_R = 4.75                             # eave and rim stay outside this radius round the plug axis
 PLUG_X, PLUG_Z = -17.0, 5.6              # power jack axis (MiSTer MBModel)
 BAR_X, BAR_T = 8.2, .8                   # spring bar: half free length, thickness
 LX = -10.7                               # outer face of the set-back side
@@ -41,12 +44,15 @@ T_Y0, T_Y1 = -17.9, -11.9                # rigid front hook on the -X side
 H_Y0, H_Y1 = 12.0, 17.5                  # rigid rear hook on the -X side
 COLS = ((-11.7, -8.3), (12.3, 15.5))     # columns on the +X side, also carry keys and the bar
 BARS = ((COLS[0][1], COLS[1][0]),)
-SB_OUT, SB_T, SB_LIP = 13.8, 1.3, 14.75  # spring bar: outer face, thickness, lip
+SB_OUT, SB_T, SB_LIP = 13.8, 1.2, 14.9  # spring bar: outer face, thickness, lip
 SB_TOP = 4.5
+ROD_X, ROD_Z, ROD_END = SB_OUT-SB_T-.95, 3.3, 15.0   # lock: 1.75 mm filament behind the bar
 # Button positions from Seeed's XIAO RP2040 v1.3 KiCad board / STEP model
 BTN_X, BTN_Y = 4.064, .13    # BOOT at -X, RESET at +X
 BTN_TOP = X_TOP + 1.65
-BTN_R = 1.1                  # hole radius (paper clip, toothpick, SIM tool)
+BB_W, BB_GAP = 2.6, .6       # BOOT push button in the roof: half width, slot
+BB_ROOT, BB_T = 6.0, .8      # where its tongue joins the roof (x), tongue thickness
+BB_PLAY = .35                # free travel before the button is touched
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -63,7 +69,7 @@ def prism(x0, x1, y0, y1, rl, rr, z0, z1, ch0=0., ch1=0.):
 
 
 def outline(d, z0, z1, ch0=0., ch1=0.):
-    return prism(LX-d, HX+d, -HY-d, HY+d, R_N+d, R_OUT+d, z0, z1, ch0, ch1)
+    return prism(LX-d, HX+d, FY-d, HY+d, R_N+d, R_OUT+d, z0, z1, ch0, ch1)
 
 
 def place(s):
@@ -114,6 +120,16 @@ KEYS = (13.9, -10.0)           # lid keys (at the columns) that stop lengthwise 
 KEY_W, KEY_GAP = 2.8, .1
 
 
+def rod(r, y0, y1):
+    return M.cylinder(y1-y0, r, r, 32).rotate((-90, 0, 0)).translate((ROD_X, y0, ROD_Z))
+
+
+def boot_button(g):
+    """Outline of the roof tongue over the BOOT button, grown by g."""
+    x, y, w = CX-BTN_Y, CY-BTN_X, BB_W+g
+    return M.batch_hull([cyl(x, y, 0, 30, w), box(BB_ROOT-.1, BB_ROOT, y-w, y+w, 0, 30)])
+
+
 def key(y, g=0.):
     """Key on the lid / its slot in the base wall (g = clearance per side), tapered tip."""
     h = KEY_W/2+g
@@ -124,16 +140,18 @@ def key(y, g=0.):
 def base():
     ye = PY+.4                                   # end of the uncut board side
     s = outline(0, BOT, SPLIT, CH_BOT)
-    s += prism(-14.4, 0, -10.65, ye, 1.5, 1.5, BOT, .35, CH_BOT)      # shelf under the board edge
-    s += prism(-12.3, 0, -19.8, -9, 1.5, 1.5, BOT, 1.8, CH_BOT)       # low front side wall
-    s -= box(-20, -9.4, -10.65, ye, .35, 9) + box(-20, -9.3, -19.5, -10.6, 1.8, 9)
-    s -= prism(-9.4, IX, -IY, IY, .2, R_IN, FLOOR, 9)
-    s -= prism(-13.3, 0, -9.4, ye-1.2, .8, .8, FLOOR, 9) + prism(-10.9, 0, -18.4, -9, .2, .2, FLOOR, 9)
+    s += prism(RIM_X, 0, -10.65, ye, 1.2, 1.2, BOT, 2.1, CH_BOT)      # shelf and rim at the board edge
+    s -= M.cylinder(50, CLR_R, CLR_R, 96).rotate((-90, 0, 0)).translate((PLUG_X, -25, PLUG_Z))
+    s -= box(-14.25, 0, -10.45, ye+1, .35, 9)
+    s += prism(-12.3, 0, FI-.3, -9, 1.5, 1.5, BOT, 1.8, CH_BOT)       # low front side wall
+    s -= box(-14.25, -9.4, -10.65, ye, .35, 9) + box(-20, -9.4, -10.65, ye, 2.1, 9) + box(-20, -9.3, FI, -10.6, 1.8, 9)
+    s -= prism(-9.4, IX, FI, IY, .2, R_IN, FLOOR, 9)
+    s -= prism(-13.3, 0, -9.4, ye-1.2, .8, .8, FLOOR, 9) + prism(-10.8, 0, -18.4, -9, .2, .2, FLOOR, 9)
     s -= prism(-9.4, 14.4, -11, 19.5, .8, .8, .2, 9)                  # room around the board
     # relief along the power plug
-    s -= M.cylinder(50, 6.3, 6.3, 96).rotate((-90, 0, 0)).translate((PLUG_X, -25, PLUG_Z))
+    s -= M.cylinder(50, 6.3, 6.3, 96).rotate((-90, 0, 0)).translate((PLUG_X, -25, PLUG_Z)) - box(-20, 0, -10.65, ye, -9, 9)
     for x, y in PINS:
-        s += cyl(x, y, FLOOR-.2, PCB_BOT, 3.0) ^ box(-14.4, 20, -20, 20, -9, 9)
+        s += cyl(x, y, FLOOR-.2, PCB_BOT, 3.0) ^ box(-14.25, 20, -20, 20, -9, 9)
         s += cyl(x, y, PCB_BOT-.1, 1.5, 1.3) + cyl(x, y, 1.5, 2.2, 1.3, .8)
     s += cyl(-7.0, 12.5, FLOOR-.2, PCB_BOT, 1.5)                      # rest near the cut corner
     # HDMI board supports: rails under both long edges, end stops, ribs under the socket shell
@@ -142,12 +160,12 @@ def base():
     s += box(9, 12.7, -12.2, -10.43, FLOOR-.2, 2.1) + box(-10.95, -8.9, -11.75, -10.43, FLOOR-.2, 1.8)
     s += box(9, 12.5, 19.4, 19.8, FLOOR-.2, 2.1)
     for x in (-4, 0, 4):
-        s += box(x-.4, x+.4, -19.8, -12.5, FLOOR-.2, -1.25)
+        s += box(x-.4, x+.4, FI-.3, -12.5, FLOOR-.2, -1.25)
     for y in KEYS:
         s -= key(y, KEY_GAP)
     # HDMI openings, open towards the split line
-    s -= hdmi(15/13.9, 5.3/4.45, .2, -22, -19)
-    s -= box(-7.7, 7.7, -22, -19, HDMI_Z, SPLIT+1)
+    s -= hdmi(15/13.9, 5.3/4.45, .2, -24, -19)
+    s -= box(-7.7, 7.7, -24, -19, HDMI_Z, SPLIT+1)
     s -= hdmi(1, 1, .2, 18, 22)
     s -= box(-7.3, 7.3, 18, 22, -1.4, SPLIT+1)
     # blind grooves: rigid hooks on -X, spring bars on +X
@@ -155,43 +173,54 @@ def base():
     s -= along_y([(-9.3, 3.52), (-9.9, 2.92), (-9.9, 2.7), (-9.3, 2.1)], H_Y0-.15, H_Y1+.15)
     for y0, y1 in BARS:
         m = (y0+y1)/2
-        s -= along_y([(14.3, 3.58), (14.9, 3.06), (14.9, 2.75), (14.3, 2.15)], m-4.2, m+4.2)
-    s -= box(8.8, 12, -22, -20.2, SPLIT-.7, SPLIT+1)                  # pry notch
+        s -= along_y([(14.3, 3.75), (15.0, 3.57), (15.0, 2.75), (14.3, 2.05)], m-3.2, m+3.2)
+        # release hole: push the bar in with a pin
+        s -= M.cylinder(3, .9, .9, 32).rotate((0, 90, 0)).translate((14, m, 3.15))
+    s -= box(HX-.8, 17, 15.8, 18, SPLIT-.7, SPLIT+1)                  # pry notch
+    s -= rod(.95, -24, -18) + rod(.6, 18, 22)                         # lock rod in / push-out hole
     return s
 
 
 def lid():
     ye = PY+.4
-    s = outline(0, SPLIT, TOP, 0, CH_TOP) - prism(-9.8, IX, -IY, IY, .8, R_IN, SPLIT-1, ROOF)
+    s = outline(0, SPLIT, TOP, 0, CH_TOP) - prism(-9.8, IX, FI, IY, .8, R_IN, SPLIT-1, ROOF)
     # shadow line along the seam
     s -= (outline(1, SPLIT-.1, SPLIT+.4) - outline(-.4, SPLIT-1, SPLIT+1)) - box(-20, -9, -19, ye, 0, 9)
     e = ROOF+.2
     # set-back side: skirt standing just above the board, gap for the GND wire joint
     s += box(LX, -9.8, -10.5, ye-.1, 2.3, 5) - box(-12, -9, 4.2, 7.3, 0, 4.2)
+    # 45 deg eave over the exposed board strip
+    s += (along_y([(LX+.1, 5.0), (LX+.1, 2.25), (-13.65, 2.25), (-13.65, 2.35)], -10.4, ye-.1)
+          - box(LX, 0, 4.2, 7.3, 0, 4.2)
+          - M.cylinder(50, CLR_R, CLR_R, 96).rotate((-90, 0, 0)).translate((PLUG_X, -25, PLUG_Z)))
     # front part of that side with a thick rigid hook
-    s += box(LX, -9.6, -19.4, -10.5, 1.95, 5)
+    s += box(LX, -9.6, FI+.1, -10.5, 1.95, 5)
     s += box(LX, -9.0, T_Y0, T_Y1, -.5, e)
     s += along_y([(LX+.2, 1.55), (LX, 1.35), (-11.35, .55), (-11.35, .25), (LX, -.4), (LX+.2, -.5)], T_Y0, T_Y1)
     # rigid rear hook on the same side
-    s += box(-9.2, -7.8, H_Y0, H_Y1, 2.4, e) + box(-9.9, -9.1, H_Y0, H_Y1, 5, e)
-    s += along_y([(-9.1, 3.65), (-9.2, 3.55), (-9.75, 3.0), (-9.75, 2.85), (-9.3, 2.4), (-9.1, 2.4)], H_Y0, H_Y1)
+    s += box(-9.3, -7.8, H_Y0, H_Y1, 2.4, e) + box(-9.9, -9.1, H_Y0, H_Y1, 5, e)
+    s += along_y([(-9.1, 3.65), (-9.3, 3.45), (-9.75, 3.0), (-9.75, 2.85), (-9.3, 2.4), (-9.1, 2.4)], H_Y0, H_Y1)
     # columns: hold the board down, carry the keys and the spring bars
     for (y0, y1), k in zip(COLS, KEYS[::-1]):
         s += box(11.3, SB_OUT, y0, y1, 2.2, e) + box(13.7, IX+.3, y0, y1, 5, e) + key(k)
         # crush ribs: take up the last play when the case is pressed shut
         for q in (-1, 1):
             s += M.hull_points([(x, k+q*w, z) for x, w in ((14.45, 1.3), (14.85, 1.3), (14.65, 1.56)) for z in (3.2, 4.45)])
+    s -= rod(.95, -14, ROD_END) + rod(.6, 14, 18)
     for y0, y1 in BARS:
         m = (y0+y1)/2
         s += box(SB_OUT-SB_T, SB_OUT, y0-.1, y1+.1, 2.4, SB_TOP)
-        s += along_y([(SB_OUT-.1, 3.95), (SB_OUT, 3.95), (SB_LIP, 3.15), (SB_LIP, 3.0),
-                      (SB_OUT+.3, 2.4), (SB_OUT-.1, 2.4)], m-4, m+4)
+        s += along_y([(SB_OUT-.1, 3.80), (SB_OUT, 3.77), (SB_LIP, 3.48), (SB_LIP, 3.3),
+                      (SB_OUT+.3, 2.4), (SB_OUT-.1, 2.4)], m-3, m+3)
         for q, y in ((1, y0), (-1, y1)):                              # rounded-off roots
             s += M.hull_points([(x, yy, z) for z in (2.4, SB_TOP) for x, yy in
-                                ((SB_OUT-SB_T+.1, y-q*.1), (SB_OUT-SB_T+.1, y+q*.8), (SB_OUT-SB_T-.7, y-q*.1))])
+                                ((SB_OUT-SB_T+.1, y-q*.1), (SB_OUT-SB_T+.1, y+q*.8), (SB_OUT-SB_T, y-q*.1))])
+    # lips closing the gap between the lid and the HDMI shells
+    s += box(-7.1, 7.1, 19.4, HY, 3.97, SPLIT+.1)
+    s += box(-7.45, 7.45, FY, FI+.1, 4.15, SPLIT+.1)
     # gusseted ribs just above both HDMI shells: carry the cable's leverage into the end walls
     for x in (-5.5, -2.75, 0, 2.75, 5.5):
-        for pts in ([(-19.7, 4.15), (-14.3, 4.15), (-19.7, 9.55)], [(19.7, 4.0), (16.0, 4.0), (19.7, 7.7)]):
+        for pts in ([(FI-.2, 4.15), (-14.9, 4.15), (FI-.2, 10.35)], [(19.7, 4.0), (16.0, 4.0), (19.7, 7.7)]):
             s += M.hull_points([(xx, y, z) for xx in (x-.4, x+.4) for y, z in pts])
     # XIAO cradle: ledges + side guides at the corners, rear stops, rear hook
     c = both(box(7.4, 10.1, -IY-.2, -17.9, X_TOP, e) + box(9.1, 10.1, -IY-.2, -17, X_BOT, e))
@@ -208,10 +237,13 @@ def lid():
     s += place(c)
     cut = usb_hole(.2, -22, -19) + box(-6.3, 6.3, -18.2, 1.4, ROOF-.2, TOP-.6)  # LEDs glow through
     s -= place(cut)
-    # guided pin holes for BOOT and RESET
-    s += place(both(cyl(BTN_X, BTN_Y, BTN_TOP+.5, TOP-.3, 1.75)))
-    s -= place(both(cyl(BTN_X, BTN_Y, BTN_TOP, TOP+1, BTN_R)
-              + cyl(BTN_X, BTN_Y, TOP-.5, TOP+.01, BTN_R, BTN_R+.5)))
+    # BOOT push button: tongue cut into the roof, plunger below it (no RESET access)
+    bx, by = CX-BTN_Y, CY-BTN_X
+    s += boot_button(BB_GAP+.6) ^ box(-20, BB_ROOT+1, -20, 20, ROOF, TOP)   # full roof around it
+    s -= (boot_button(BB_GAP) - boot_button(0)) ^ box(-20, BB_ROOT, -20, 20, ROOF-.05, TOP+1)
+    s -= box(bx+2.2, BB_ROOT, by-BB_W, by+BB_W, ROOF-.05, TOP-BB_T)
+    s += cyl(bx, by, BTN_TOP+BB_PLAY, TOP-.5, 1.3)
+    s -= cyl(bx, by, TOP-.4, TOP+.01, 1.2, 1.9)                             # finger dimple
     return s
 
 
@@ -276,9 +308,23 @@ if __name__ == '__main__':
     for x, y in PINS:
         v = (b ^ cyl(x, y, PCB_BOT, PCB_TOP, 1.5)).volume()
         assert v > 7, 'adapter pin missing'
-    for dia in (9, 10, 11, 12, 12.5):
+    for dia in (9, 9.2, 9.5, 10, 11):
         plug = M.cylinder(45, dia/2, dia/2, 96).rotate((-90, 0, 0)).translate((PLUG_X, -24, PLUG_Z))
         print(f'long plug {dia} mm: lid gap {l.min_gap(plug, 9):.2f}, base gap {b.min_gap(plug, 9):.2f}, board overlap {(a ^ plug).volume():.1f} mm3')
+    for n, yy in (('male', 20.2), ('female', FY+.7)):
+        c = box(-6, 6, yy-.1, yy+.1, -5, 12)
+        print('gap lid - HDMI', n, 'shell: %.2f mm' % ((l ^ c).bounding_box()[2]-(a ^ c).bounding_box()[5]))
+    fil = rod(.875, FY, ROD_END-.2)
+    print('lock rod: length %.0f mm, overlap base %.3f lid %.3f board %.3f xiao %.3f' % (ROD_END-.2-FY, *((fil ^ q).volume() for q in (b, l, a, mock_xiao()))))
+    mid = l ^ box(SB_OUT-SB_T-.01, 15.5, -4, 8, 2.3, SB_TOP)
+    print('with rod: bar pushed back', [(d, round((fil ^ mid.translate((-d, 0, 0))).volume(), 2)) for d in (.05, .1, .2)])
+    print('with rod: lid lifted', [(d, round((fil ^ l.translate((0, 0, d))).volume(), 2)) for d in (.1, .2, .4)], 'rod against base', [(d, round((fil.translate((0, 0, d)) ^ b).volume(), 2)) for d in (.1, .2, .4)])
+    # USB-C plug pushed in: force goes into the lid towards -X, above the seam
+    for d in (.05, .1, .15, .2, .3):
+        print('lid pushed', d, 'mm towards -X: contact %.2f mm3' % (b ^ l.translate((-d, 0, 0))).volume())
+    for deg in (.5, 1, 2):
+        q = l.translate((10.9, 0, -1.8)).rotate((0, -deg, 0)).translate((-10.9, 0, 1.8))
+        print('lid tipping', deg, 'deg: latch contact %.2f mm3' % (b ^ q ^ box(12, 20, -8, 12, -5, 4.45)).volume())
     # lid lifted: each catch must collide with the base
     for n, R in (('rigid front', box(-20, -8, -19, -10.6, -5, 20)), ('rigid rear', box(-20, -7.5, 11.5, 18, -5, 20)),
                  ('bar', box(12.4, 20, BARS[0][0]+.9, BARS[0][1]-.9, -5, SB_TOP+.05))):
@@ -295,17 +341,28 @@ if __name__ == '__main__':
         print(n, '1.5 deg: base %.1f, lid %.1f mm3' % ((h ^ b).volume(), (h ^ l).volume()))
     def beam(n, L, T, H, d):
         print('%s: free length %.1f, push-in deflection %.2f mm, strain %.1f %%, force %.0f N' % (n, L, d, 1200*d*T/L**2, 192*2500*H*T**3/12*d/L**3))
+    tx, ty = CX-BTN_Y, CY-BTN_X
+    print('lid bodies with button:', len(l.decompose()))
+    tong = l ^ boot_button(.05) ^ box(-20, BB_ROOT, -20, 20, BTN_TOP, TOP+1)
+    for tr in (.3, .35, .5, .7):         # tongue bending approximated as rotation about its root
+        ang = np.degrees(np.arctan(tr/(BB_ROOT-tx)))
+        q = tong.translate((-BB_ROOT, 0, -TOP)).rotate((0, -ang, 0)).translate((BB_ROOT, 0, TOP))
+        x0 = mock_xiao()
+        only = cyl(tx, ty, X_TOP, BTN_TOP+.01, .85)
+        print('press %.2f mm: button %.3f, other XIAO parts %.3f mm3' % (tr, (q ^ x0 ^ only).volume(), (q ^ (x0-only)).volume()))
+    Lb = BB_ROOT-tx
+    print('BOOT tongue: strain %.1f %% at 0.7 mm, spring force %.1f N' % (150*BB_T*.7/Lb**2, 3*2500*2*BB_W*BB_T**3/12*.7/Lb**3))
     beam('XIAO bar', 2*BAR_X, BAR_T, 2.9, 1.6+.05-1.15)
     for y0, y1 in BARS:
         beam('case bar', y1-y0, SB_T, SB_TOP-2.4, SB_LIP-14.4)
     # assembly: rigid hooks in, then swing the +X side down (bar lips flex, so left out)
-    lips = sum((box(SB_OUT+.01, 15, (y0+y1)/2-4.1, (y0+y1)/2+4.1, 2.3, 4.2) for y0, y1 in BARS), M())
+    lips = sum((box(SB_OUT+.01, 15, (y0+y1)/2-3.1, (y0+y1)/2+3.1, 2.3, 4.2) for y0, y1 in BARS), M())
     rest = l - lips
     p = np.array((-10.9, 0, 1.8))
     for deg in (15, 12, 9, 6, 4, 2, 1, 0):
         q = rest.translate(tuple(-p)).rotate((0, -deg, 0)).translate(tuple(p))
         best = (9e9,)
-        for dx, dz in sorted(((x, z) for x in np.arange(-.2, .91, .1) for z in np.arange(0, .61, .1)), key=lambda c: abs(c[0])+c[1]):
+        for dx, dz in sorted(((x, z) for x in np.arange(-.2, 1.51, .1) for z in np.arange(0, 1.01, .1)), key=lambda c: abs(c[0])+c[1]):
             v = (q.translate((dx, 0, dz)) ^ (b + a)).volume()
             best = min(best, (v, dx, dz))
             if v < .005:
