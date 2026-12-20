@@ -6,7 +6,7 @@ Screwless 3D-printed case for a [Pico-CEC](https://github.com/gkoh/pico-cec) / [
 
 > **You must cut one corner off the HDMI board:** 5 mm across × 8.5 mm along, at the male plug end on the power plug side. Check the traces on your board first.
 
-**Status:** the first version was test-printed and fits. This revision (stronger latch, BOOT button, covered board edge) is checked in the model only.
+**Test-printed: it fits and holds.**
 
 **Print:** `cec-turn-A1mini.3mf` (Bambu A1 mini, matte PLA) or the STL files. 0.2 mm layers, 3 walls, no supports.
 
