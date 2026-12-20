@@ -16,4 +16,4 @@ Screwless 3D-printed case for a [Pico-CEC](https://github.com/gkoh/pico-cec) / [
 
 **Modify:** edit `turn_case.py`, then `pip install -r requirements.txt && python turn_case.py`.
 
-MIT. Based on the Pico-CEC enclosure by Guo-Rong Koh.
+MIT. Based on the enclosure in [LaserBearIndustries/CEC_Enabler](https://github.com/LaserBearIndustries/CEC_Enabler/tree/main/openscad), a fork of [gkoh/pico-cec](https://github.com/gkoh/pico-cec); original design by Guo-Rong Koh.
